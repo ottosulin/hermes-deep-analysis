@@ -1,0 +1,76 @@
+name: deep-analysis
+version: 0.2.0
+manifest_version: 2
+description: >
+  Automated thoroughness check at the end of substantive agent turns using any
+  System One-compatible calibrated decision model endpoint (TypeSafe Jev,
+  OpenRouter Decisions, Venice Decisions, LiteLLM /v1/systemone, or self-hosted).
+  Evaluates the user prompt, turn tool activity, and final assistant response
+  against four calibrated yes/no probabilities; when a substantive answer
+  appears unverified, hedged, or shallow, injects one follow-up challenge turn
+  ("Are you absolutely sure? Did you check everything thoroughly?") with a
+  strict two-layer loop guard and a hard wall-clock fail-open timeout. Pure
+  Python stdlib; zero external dependencies.
+author: Otto Sulin
+license: MIT
+provides_hooks:
+  - post_llm_call
+  - on_session_reset
+  - on_session_delete
+config_schema:
+  mode:
+    type: str
+    default: inject
+    description: "inject (challenge low-confidence substantive turns) | log (shadow mode, record only) | off"
+  endpoint_url:
+    type: str
+    default: ""
+    description: "Decision endpoint URL (HTTPS, or http://localhost for local servers); also configurable via DEEP_ANALYSIS_ENDPOINT_URL in .env"
+  decision_model:
+    type: str
+    default: jev-latest
+    description: "Decision model id sent in the payload (e.g. jev-latest, ~typesafe/jev-latest, clef); also configurable via DEEP_ANALYSIS_MODEL in .env"
+  api_key_env:
+    type: str
+    default: DEEP_ANALYSIS_API_KEY
+    description: "Env var name holding the API token (e.g. DEEP_ANALYSIS_API_KEY, TYPESAFEAI, OPENROUTER_API_KEY, LITELLM_API_KEY, or 'none' for unauthenticated endpoints); also configurable via DEEP_ANALYSIS_API_KEY_ENV in .env"
+  auth_header:
+    type: str
+    default: Authorization
+    description: "HTTP header used to pass the token (default Authorization); also configurable via DEEP_ANALYSIS_AUTH_HEADER in .env"
+  auth_scheme:
+    type: str
+    default: Bearer
+    description: "Prefix before the token in auth_header (default Bearer; empty string sends raw token); also configurable via DEEP_ANALYSIS_AUTH_SCHEME in .env"
+  timeout_s:
+    type: float
+    default: 3.0
+    description: "Hard wall-clock fail-open timeout in seconds; also configurable via DEEP_ANALYSIS_TIMEOUT_S (or DEEP_ANALYSIS_TIMEOUT) in .env"
+  notify_on_inject:
+    type: bool
+    default: true
+    description: "Post a brief status note in chat via ctx.post_message when queuing a challenge turn"
+  min_substantive_prob:
+    type: float
+    default: 0.55
+    description: "Minimum P(needs_thorough_analysis) required before checking thoroughness/confidence"
+  max_asking_user_prob:
+    type: float
+    default: 0.60
+    description: "Skip challenge when P(asking_user_for_input) is at or above this threshold"
+  thoroughness_threshold:
+    type: float
+    default: 0.60
+    description: "Challenge substantive answers when P(thorough_and_verified) falls below this threshold"
+  confidence_threshold:
+    type: float
+    default: 0.60
+    description: "Challenge substantive answers when P(confident_without_hedging) falls below this threshold"
+  min_response_chars:
+    type: int
+    default: 40
+    description: "Skip responses shorter than this many characters"
+  challenge_prompt:
+    type: str
+    default: "Are you absolutely sure? Did you check everything thoroughly?"
+    description: "Follow-up user prompt injected when thoroughness/confidence fails the gate"
