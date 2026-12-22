@@ -4,7 +4,7 @@ Automated thoroughness check at the end of substantive agent turns using any **S
 
 ## Why
 
-Agents often stop after a shallow or hedged answer that immediately improves when you reply *"Are you absolutely sure? Did you check everything thoroughly?"*. Rather than using a slow generative LLM judge that invents uncalibrated confidence scores, `deep-analysis` queries a fast calibrated decision model (`noul` probabilities in `[0, 1]`, typically 300-600 ms, 0 output tokens) and applies deterministic thresholds in plain Python.
+Agents often stop after a shallow or hedged answer that immediately improves when you reply *"Are you sure? Did you check everything thoroughly?"*. Rather than using a slow generative LLM judge that invents uncalibrated confidence scores, `deep-analysis` queries a fast calibrated decision model (`noul` probabilities in `[0, 1]`, typically 300-600 ms, 0 output tokens) and applies deterministic thresholds in plain Python.
 
 ## How it works
 
@@ -21,7 +21,7 @@ On `post_llm_call`:
      - `confident_without_hedging` (challenges when `< 0.60`)
    - Fails open immediately on any timeout (default `3.0s`), network error, redirect, HTTP error, or malformed response.
 3. **Follow-up injection + instant notice:**
-   - Queues `"Are you absolutely sure? Did you check everything thoroughly?"` into the active session via `ctx.inject_message(...)`.
+   - Queues `"Are you sure? Did you check everything thoroughly?"` into the active session via `ctx.inject_message(...)`.
    - Posts a brief status line via `ctx.post_message(...)` so you immediately know a re-check was queued (and whether it is waiting for Hermes's automatic background skill/memory review).
 
 ## Installation
@@ -107,7 +107,14 @@ plugins:
         thoroughness_threshold: 0.60
         confidence_threshold: 0.60
         min_response_chars: 40
-        challenge_prompt: "Are you absolutely sure? Did you check everything thoroughly?"
+```
+
+### Custom challenge prompt
+
+The injected text is `Are you sure? Did you check everything thoroughly?`. To change it, set a non-blank `DEEP_ANALYSIS_CHALLENGE_PROMPT` in `.env` or the process environment (same lookup order as the other variables: profile `.env`, environment, shared root `.env`). It is not a `config.yaml` setting.
+
+```bash
+DEEP_ANALYSIS_CHALLENGE_PROMPT="Verify your claims against the source before finishing."
 ```
 
 ## Slash command

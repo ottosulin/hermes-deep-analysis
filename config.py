@@ -43,9 +43,7 @@ DEFAULT_MAX_ASKING_USER_PROB = 0.60
 DEFAULT_THOROUGHNESS_THRESHOLD = 0.60
 DEFAULT_CONFIDENCE_THRESHOLD = 0.60
 DEFAULT_MIN_RESPONSE_CHARS = 40
-DEFAULT_CHALLENGE_PROMPT = (
-    "Are you absolutely sure? Did you check everything thoroughly?"
-)
+DEFAULT_CHALLENGE_PROMPT = "Are you sure? Did you check everything thoroughly?"
 
 ENV_ENDPOINT_KEYS = ("DEEP_ANALYSIS_ENDPOINT_URL",)
 ENV_MODEL_KEYS = ("DEEP_ANALYSIS_MODEL",)
@@ -53,6 +51,7 @@ ENV_TIMEOUT_KEYS = ("DEEP_ANALYSIS_TIMEOUT_S", "DEEP_ANALYSIS_TIMEOUT")
 ENV_API_KEY_ENV_KEYS = ("DEEP_ANALYSIS_API_KEY_ENV",)
 ENV_AUTH_HEADER_KEYS = ("DEEP_ANALYSIS_AUTH_HEADER",)
 ENV_AUTH_SCHEME_KEYS = ("DEEP_ANALYSIS_AUTH_SCHEME",)
+ENV_CHALLENGE_PROMPT_KEYS = ("DEEP_ANALYSIS_CHALLENGE_PROMPT",)
 
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _MODEL_RE = re.compile(r"^[~A-Za-z0-9][A-Za-z0-9._:/~-]{0,127}$")
@@ -131,7 +130,10 @@ def _read_dotenv_keys(env_file: Path, names: tuple[str, ...]) -> Optional[str]:
             k, v = line.split("=", 1)
             key = k.strip()
             if key in wanted:
-                val = v.strip().strip("\"'")
+                val = v.strip()
+                # Remove one matching pair only, so quotes inside a prompt survive.
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                    val = val[1:-1]
                 if val:
                     found[key] = val
     except OSError:
@@ -321,9 +323,9 @@ def load_config(ctx: Any, *, home_path: Optional[Path] = None) -> DeepAnalysisCo
             timeout_s = parsed_env_timeout
             timeout_source = src
 
-    challenge_prompt = _read_str(ctx, "challenge_prompt", DEFAULT_CHALLENGE_PROMPT)
-    if not challenge_prompt:
-        challenge_prompt = DEFAULT_CHALLENGE_PROMPT
+    # Env only, never config.yaml: unset or blank means the built-in default.
+    env_prompt, _ = resolve_env_value(ENV_CHALLENGE_PROMPT_KEYS, home_path)
+    challenge_prompt = (env_prompt or "").strip() or DEFAULT_CHALLENGE_PROMPT
 
     return DeepAnalysisConfig(
         mode=mode,

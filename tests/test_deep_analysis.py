@@ -140,6 +140,7 @@ def _clean_env_and_transport(monkeypatch: pytest.MonkeyPatch) -> None:
         "DEEP_ANALYSIS_API_KEY_ENV",
         "DEEP_ANALYSIS_AUTH_HEADER",
         "DEEP_ANALYSIS_AUTH_SCHEME",
+        "DEEP_ANALYSIS_CHALLENGE_PROMPT",
         "CUSTOM_DECISION_TOKEN",
     ):
         monkeypatch.delenv(var, raising=False)
@@ -217,7 +218,7 @@ def test_loop_guard_prompt_and_status_notice(
     assert len(ctx.injected) == 1
     assert ctx.injected[0]["role"] == "user"
     assert ctx.injected[0]["session_key"] == "agent:main:local:1"
-    assert ctx.injected[0]["content"] == "Are you absolutely sure? Did you check everything thoroughly?"
+    assert ctx.injected[0]["content"] == "Are you sure? Did you check everything thoroughly?"
     assert len(ctx.posted) == 1
     assert "Re-checking answer" in ctx.posted[0]
     assert "background review" not in ctx.posted[0]
@@ -274,7 +275,7 @@ def test_loop_guard_content_match_survives_restart(
     rt = hooks_mod.DeepAnalysisRuntime(ctx, home_path=tmp_path, session_key_getter=lambda: None)
     rt.on_post_llm_call(
         session_id="sess-restart",
-        user_message="  are you absolutely sure?   did you check everything thoroughly? ",
+        user_message="  are you sure?   did you check everything thoroughly? ",
         assistant_response="Still unsure, I only checked half of the routes in api/auth.py.",
         platform="local",
     )
@@ -707,3 +708,29 @@ def test_dotenv_invalid_values_fall_back_and_clamp(tmp_path: Path) -> None:
     cfg = config_mod.load_config(ctx, home_path=tmp_path)
     assert cfg.decision_model == "jev-latest" and cfg.decision_model_source == "default"
     assert cfg.timeout_s == pytest.approx(30.0) and cfg.timeout_s_source == ".env"
+
+
+def test_challenge_prompt_is_default_unless_env_var_has_a_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    default = "Are you sure? Did you check everything thoroughly?"
+    ctx = FakeContext(home=tmp_path, config={"challenge_prompt": "from config.yaml"})
+
+    def prompt() -> str:
+        return config_mod.load_config(ctx, home_path=tmp_path).challenge_prompt
+
+    assert prompt() == default  # config.yaml cannot change it
+
+    for blank in ("", "   "):
+        monkeypatch.setenv("DEEP_ANALYSIS_CHALLENGE_PROMPT", blank)
+        assert prompt() == default
+
+    monkeypatch.setenv("DEEP_ANALYSIS_CHALLENGE_PROMPT", "Verify it again.")
+    assert prompt() == "Verify it again."
+
+    # Profile .env wins over the process env; only a matching quote pair is removed.
+    env_file = tmp_path / ".env"
+    env_file.write_text("DEEP_ANALYSIS_CHALLENGE_PROMPT=Re-run the 'tests'\n", encoding="utf-8")
+    assert prompt() == "Re-run the 'tests'"
+    env_file.write_text("DEEP_ANALYSIS_CHALLENGE_PROMPT=\"Re-run the 'tests'\"\n", encoding="utf-8")
+    assert prompt() == "Re-run the 'tests'"

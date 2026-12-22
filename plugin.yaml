@@ -1,5 +1,5 @@
 name: deep-analysis
-version: 0.2.0
+version: 0.3.0
 manifest_version: 2
 description: >
   Automated thoroughness check at the end of substantive agent turns using any
@@ -8,7 +8,7 @@ description: >
   Evaluates the user prompt, turn tool activity, and final assistant response
   against four calibrated yes/no probabilities; when a substantive answer
   appears unverified, hedged, or shallow, injects one follow-up challenge turn
-  ("Are you absolutely sure? Did you check everything thoroughly?") with a
+  ("Are you sure? Did you check everything thoroughly?") with a
   strict two-layer loop guard and a hard wall-clock fail-open timeout. Pure
   Python stdlib; zero external dependencies.
 author: Otto Sulin
@@ -70,7 +70,3 @@ config_schema:
     type: int
     default: 40
     description: "Skip responses shorter than this many characters"
-  challenge_prompt:
-    type: str
-    default: "Are you absolutely sure? Did you check everything thoroughly?"
-    description: "Follow-up user prompt injected when thoroughness/confidence fails the gate"
