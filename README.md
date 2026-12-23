@@ -17,8 +17,8 @@ On `post_llm_call`:
    - Sends redacted `user_message`, `assistant_response`, and a compact current-turn `turn_tools` summary with four `noul` questions:
      - `needs_thorough_analysis` (skips trivial lookups & longer continuations when `< 0.55`)
      - `asking_user_for_input` (skips clarifying-question replies when `>= 0.60`)
-     - `thorough_and_verified` (challenges when `< 0.60`)
-     - `confident_without_hedging` (challenges when `< 0.60`)
+     - `thorough_and_verified` (challenges when `< 0.50`)
+     - `confident_without_hedging` (challenges when `< 0.50`)
    - Fails open immediately on any timeout (default `3.0s`), network error, redirect, HTTP error, or malformed response.
 3. **Follow-up injection + instant notice:**
    - Queues `"Are you sure? Did you check everything thoroughly?"` into the active session via `ctx.inject_message(...)`.
@@ -104,8 +104,8 @@ plugins:
         notify_on_inject: true
         min_substantive_prob: 0.55
         max_asking_user_prob: 0.60
-        thoroughness_threshold: 0.60
-        confidence_threshold: 0.60
+        thoroughness_threshold: 0.50
+        confidence_threshold: 0.50
         min_response_chars: 40
 ```
 

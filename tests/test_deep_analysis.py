@@ -734,3 +734,9 @@ def test_challenge_prompt_is_default_unless_env_var_has_a_value(
     assert prompt() == "Re-run the 'tests'"
     env_file.write_text("DEEP_ANALYSIS_CHALLENGE_PROMPT=\"Re-run the 'tests'\"\n", encoding="utf-8")
     assert prompt() == "Re-run the 'tests'"
+
+
+def test_default_challenge_thresholds_are_half(tmp_path: Path) -> None:
+    cfg = config_mod.load_config(FakeContext(home=tmp_path), home_path=tmp_path)
+    assert cfg.thoroughness_threshold == pytest.approx(0.50)
+    assert cfg.confidence_threshold == pytest.approx(0.50)

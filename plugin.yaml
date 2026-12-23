@@ -1,5 +1,5 @@
 name: deep-analysis
-version: 0.3.0
+version: 0.3.1
 manifest_version: 2
 description: >
   Automated thoroughness check at the end of substantive agent turns using any
@@ -60,11 +60,11 @@ config_schema:
     description: "Skip challenge when P(asking_user_for_input) is at or above this threshold"
   thoroughness_threshold:
     type: float
-    default: 0.60
+    default: 0.50
     description: "Challenge substantive answers when P(thorough_and_verified) falls below this threshold"
   confidence_threshold:
     type: float
-    default: 0.60
+    default: 0.50
     description: "Challenge substantive answers when P(confident_without_hedging) falls below this threshold"
   min_response_chars:
     type: int
