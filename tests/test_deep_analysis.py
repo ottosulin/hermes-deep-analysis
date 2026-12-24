@@ -140,6 +140,7 @@ def _clean_env_and_transport(monkeypatch: pytest.MonkeyPatch) -> None:
         "DEEP_ANALYSIS_API_KEY_ENV",
         "DEEP_ANALYSIS_AUTH_HEADER",
         "DEEP_ANALYSIS_AUTH_SCHEME",
+        "DEEP_ANALYSIS_CONTEXT_MODE",
         "DEEP_ANALYSIS_CHALLENGE_PROMPT",
         "CUSTOM_DECISION_TOKEN",
     ):
@@ -503,9 +504,9 @@ def test_tool_summary_redaction_and_metadata_only_log(
 
     assert len(captured) == 1
     sent_state = captured[0]["state"]
-    assert fake_openai not in sent_state["user_message"]
-    assert "SECRET_CTX_TOKEN" not in sent_state["user_message"]
-    assert fake_slack not in sent_state["assistant_response"]
+    assert fake_openai not in sent_state["latest_user_message"]
+    assert "SECRET_CTX_TOKEN" not in sent_state["latest_user_message"]
+    assert fake_slack not in sent_state["latest_assistant_response"]
     assert "old_tool" not in sent_state["turn_tools"]
     assert "read_file(2)" in sent_state["turn_tools"]
     assert "terminal(1)" in sent_state["turn_tools"]
@@ -740,3 +741,71 @@ def test_default_challenge_thresholds_are_half(tmp_path: Path) -> None:
     cfg = config_mod.load_config(FakeContext(home=tmp_path), home_path=tmp_path)
     assert cfg.thoroughness_threshold == pytest.approx(0.50)
     assert cfg.confidence_threshold == pytest.approx(0.50)
+
+
+def test_context_mode_defaults_to_recent_and_switches_via_env_and_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx = FakeContext(home=tmp_path)
+    assert config_mod.load_config(ctx, home_path=tmp_path).context_mode == "recent"
+
+    monkeypatch.setenv("DEEP_ANALYSIS_CONTEXT_MODE", "invalid")
+    assert config_mod.load_config(ctx, home_path=tmp_path).context_mode == "recent"
+
+    for mode in ("turn", "recent", "full"):
+        monkeypatch.setenv("DEEP_ANALYSIS_CONTEXT_MODE", mode)
+        cfg = config_mod.load_config(ctx, home_path=tmp_path)
+        assert cfg.context_mode == mode
+        assert cfg.context_mode_source == "env"
+
+    # Slash command sets config.yaml value which overrides env
+    rt = hooks_mod.DeepAnalysisRuntime(ctx, home_path=tmp_path)
+    cmd = commands_mod.make_command_handler(rt)
+    assert "context_mode set to turn" in cmd("context turn")
+    assert config_mod.load_config(ctx, home_path=tmp_path).context_mode == "turn"
+
+
+def test_context_mode_turn_recent_and_full_payloads(tmp_path: Path) -> None:
+    secret = "sk-" + "PriorSecretToken1234567890"
+    history: list[dict[str, Any]] = []
+    for i in range(1, 7):
+        history.append({"role": "user", "content": f"Prior question {i} with {secret if i == 6 else 'safe'}"})
+        history.append({"role": "assistant", "content": f"Prior answer {i} details."})
+    history.append({"role": "user", "content": "Also check the admin routes."})
+    history.append({"role": "assistant", "content": "Checked admin.py and confirmed @require_admin wraps JWT verification."})
+
+    # 1) turn: omits prior_conversation
+    p_turn = judge_mod.build_state_payload(
+        user_message="Also check the admin routes.",
+        assistant_response="Checked admin.py and confirmed @require_admin wraps JWT verification.",
+        conversation_history=history,
+        context_mode="turn",
+    )
+    assert "prior_conversation" not in p_turn
+    assert p_turn["latest_user_message"] == "Also check the admin routes."
+
+    # 2) recent: keeps newest 4 prior turns (3..6), drops 1..2, redacts secret
+    p_recent = judge_mod.build_state_payload(
+        user_message="Also check the admin routes.",
+        assistant_response="Checked admin.py and confirmed @require_admin wraps JWT verification.",
+        conversation_history=history,
+        context_mode="recent",
+    )
+    assert "Prior question 1" not in p_recent["prior_conversation"]
+    assert "Prior question 2" not in p_recent["prior_conversation"]
+    assert "Prior question 3" in p_recent["prior_conversation"]
+    assert "Prior question 6" in p_recent["prior_conversation"]
+    assert secret not in p_recent["prior_conversation"]
+    assert "[REDACTED]" in p_recent["prior_conversation"]
+
+    # 3) full: includes all 6 prior turns, still redacts secret
+    p_full = judge_mod.build_state_payload(
+        user_message="Also check the admin routes.",
+        assistant_response="Checked admin.py and confirmed @require_admin wraps JWT verification.",
+        conversation_history=history,
+        context_mode="full",
+    )
+    assert "Prior question 1" in p_full["prior_conversation"]
+    assert "Prior question 6" in p_full["prior_conversation"]
+    assert secret not in p_full["prior_conversation"]
+    assert "[REDACTED]" in p_full["prior_conversation"]

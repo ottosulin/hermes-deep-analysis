@@ -1,5 +1,5 @@
 name: deep-analysis
-version: 0.3.1
+version: 0.4.0
 manifest_version: 2
 description: >
   Automated thoroughness check at the end of substantive agent turns using any
@@ -22,6 +22,10 @@ config_schema:
     type: str
     default: inject
     description: "inject (challenge low-confidence substantive turns) | log (shadow mode, record only) | off"
+  context_mode:
+    type: str
+    default: recent
+    description: "Conversation history sent to the decision model: turn (latest turn only) | recent (last 4 prior turns, capped at 4k chars) | full (entire prior conversation); also configurable via DEEP_ANALYSIS_CONTEXT_MODE in .env"
   endpoint_url:
     type: str
     default: ""

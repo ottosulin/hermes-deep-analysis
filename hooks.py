@@ -185,6 +185,7 @@ class DeepAnalysisRuntime:
             user_message=user_message,
             assistant_response=response_text,
             conversation_history=conversation_history,
+            context_mode=cfg.context_mode,
             redactor=_make_redactor(self.ctx),
         )
 

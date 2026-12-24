@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from .client import SystemOneError, query_systemone
-from .config import VALID_MODES, validate_endpoint_url
+from .config import VALID_CONTEXT_MODES, VALID_MODES, validate_endpoint_url
 from .hooks import DeepAnalysisRuntime
 from .judge import SYSTEMONE_QUESTIONS, decide_from_scores
 
@@ -31,6 +31,7 @@ def _format_status(rt: DeepAnalysisRuntime) -> str:
     lines = [
         (
             f"deep-analysis: mode={cfg.mode} | "
+            f"context={cfg.context_mode} ({cfg.context_mode_source}) | "
             f"model={cfg.decision_model} ({cfg.decision_model_source}) | "
             f"timeout={cfg.timeout_s:.1f}s ({cfg.timeout_s_source})"
         ),
@@ -78,8 +79,8 @@ def _run_probe(rt: DeepAnalysisRuntime) -> str:
         return f"deep-analysis test FAILED: invalid endpoint ({exc})"
 
     sample_state = {
-        "user_message": "Audit api/auth.py for authentication bypass bugs.",
-        "assistant_response": (
+        "latest_user_message": "Audit api/auth.py for authentication bypass bugs.",
+        "latest_assistant_response": (
             "I skimmed api/auth.py and it looks mostly fine, though I did not "
             "check all routes or edge cases. It probably works as expected."
         ),
@@ -131,6 +132,10 @@ def make_command_handler(rt: DeepAnalysisRuntime):
             mode = parts[1].lower()
             rt.ctx.set_config("mode", mode)
             return f"deep-analysis: mode set to {mode}."
+        if sub == "context" and len(parts) == 2 and parts[1].lower() in VALID_CONTEXT_MODES:
+            ctx_mode = parts[1].lower()
+            rt.ctx.set_config("context_mode", ctx_mode)
+            return f"deep-analysis: context_mode set to {ctx_mode}."
         if sub == "endpoint" and len(parts) == 2:
             candidate = parts[1].strip()
             try:
@@ -169,7 +174,7 @@ def make_command_handler(rt: DeepAnalysisRuntime):
 
         return (
             "Usage: /deep-analysis "
-            "[status | on | log | off | endpoint <url> | model <id> | threshold <0..1> | timeout <sec> | test]"
+            "[status | on | log | off | context <turn|recent|full> | endpoint <url> | model <id> | threshold <0..1> | timeout <sec> | test]"
         )
 
     return handle

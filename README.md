@@ -95,6 +95,7 @@ plugins:
       allow_gateway_injection: true
       settings:
         mode: inject                    # inject | log | off
+        context_mode: recent            # turn | recent | full (or DEEP_ANALYSIS_CONTEXT_MODE)
         endpoint_url: https://api.typesafe.ai/v1/systemone
         api_key_env: DEEP_ANALYSIS_API_KEY
         auth_header: Authorization
@@ -122,6 +123,7 @@ DEEP_ANALYSIS_CHALLENGE_PROMPT="Verify your claims against the source before fin
 ```
 /deep-analysis status
 /deep-analysis on | log | off
+/deep-analysis context <turn|recent|full>
 /deep-analysis endpoint <https-url>
 /deep-analysis model <model-id>
 /deep-analysis threshold <0.0-1.0>

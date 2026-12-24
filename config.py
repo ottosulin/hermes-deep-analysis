@@ -13,6 +13,7 @@ variables (with zero vendor-specific hardcodes):
   - ``DEEP_ANALYSIS_AUTH_SCHEME``   — token prefix (default ``Bearer``; empty for raw header value)
   - ``DEEP_ANALYSIS_MODEL``         — decision model id (default ``jev-latest``)
   - ``DEEP_ANALYSIS_TIMEOUT_S``     — hard wall-clock fail-open timeout in seconds (alias ``DEEP_ANALYSIS_TIMEOUT``)
+  - ``DEEP_ANALYSIS_CONTEXT_MODE``  — conversation history sent to decision model: ``turn`` | ``recent`` (default) | ``full``
 
 Precedence (highest first):
   1. Explicit ``config.yaml`` setting (e.g. set via ``/deep-analysis`` or profile config)
@@ -31,6 +32,9 @@ from urllib.parse import urlparse
 
 DEFAULT_MODE = "inject"
 VALID_MODES = frozenset({"inject", "log", "off"})
+
+DEFAULT_CONTEXT_MODE = "recent"
+VALID_CONTEXT_MODES = frozenset({"turn", "recent", "full"})
 
 DEFAULT_DECISION_MODEL = "jev-latest"
 DEFAULT_API_KEY_ENV = "DEEP_ANALYSIS_API_KEY"
@@ -51,6 +55,7 @@ ENV_TIMEOUT_KEYS = ("DEEP_ANALYSIS_TIMEOUT_S", "DEEP_ANALYSIS_TIMEOUT")
 ENV_API_KEY_ENV_KEYS = ("DEEP_ANALYSIS_API_KEY_ENV",)
 ENV_AUTH_HEADER_KEYS = ("DEEP_ANALYSIS_AUTH_HEADER",)
 ENV_AUTH_SCHEME_KEYS = ("DEEP_ANALYSIS_AUTH_SCHEME",)
+ENV_CONTEXT_MODE_KEYS = ("DEEP_ANALYSIS_CONTEXT_MODE",)
 ENV_CHALLENGE_PROMPT_KEYS = ("DEEP_ANALYSIS_CHALLENGE_PROMPT",)
 
 _LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -64,6 +69,8 @@ _UNSET = object()
 @dataclass(frozen=True)
 class DeepAnalysisConfig:
     mode: str = DEFAULT_MODE
+    context_mode: str = DEFAULT_CONTEXT_MODE
+    context_mode_source: str = "default"
     endpoint_url: str = ""
     endpoint_url_source: str = "unset"
     decision_model: str = DEFAULT_DECISION_MODEL
@@ -240,6 +247,19 @@ def load_config(ctx: Any, *, home_path: Optional[Path] = None) -> DeepAnalysisCo
     if mode not in VALID_MODES:
         mode = DEFAULT_MODE
 
+    # Context mode (turn | recent | full): explicit config.yaml > .env/env > built-in default ("recent")
+    raw_ctx_mode = _read_raw_config(ctx, "context_mode")
+    context_mode = DEFAULT_CONTEXT_MODE
+    context_mode_source = "default"
+    if isinstance(raw_ctx_mode, str) and raw_ctx_mode.strip().lower() in VALID_CONTEXT_MODES:
+        context_mode = raw_ctx_mode.strip().lower()
+        context_mode_source = "config"
+    else:
+        env_ctx_mode, src = resolve_env_value(ENV_CONTEXT_MODE_KEYS, home_path)
+        if env_ctx_mode and env_ctx_mode.lower() in VALID_CONTEXT_MODES:
+            context_mode = env_ctx_mode.lower()
+            context_mode_source = src
+
     # Endpoint URL: explicit config.yaml > .env/env > unset
     raw_endpoint = _read_raw_config(ctx, "endpoint_url")
     endpoint_url = ""
@@ -329,6 +349,8 @@ def load_config(ctx: Any, *, home_path: Optional[Path] = None) -> DeepAnalysisCo
 
     return DeepAnalysisConfig(
         mode=mode,
+        context_mode=context_mode,
+        context_mode_source=context_mode_source,
         endpoint_url=endpoint_url,
         endpoint_url_source=endpoint_source,
         decision_model=decision_model,
